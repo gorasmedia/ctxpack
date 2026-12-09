@@ -1,0 +1,15 @@
+# dependencies
+node_modules/
+
+# build outputs
+.next/
+.open-next/
+.wrangler/
+out/
+
+# env
+.env*.local
+
+# misc
+.DS_Store
+*.tsbuildinfo
