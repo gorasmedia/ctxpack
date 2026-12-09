@@ -16,7 +16,7 @@
       <img src="https://img.shields.io/badge/License-MIT-22c55e?style=flat-square" alt="MIT License" />
     </a>
     <img src="https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js" alt="Next.js 16" />
-    <img src="https://img.shields.io/badge/Cloudflare-Workers-f38020?style=flat-square&logo=cloudflare" alt="Cloudflare Workers" />
+    <img src="https://img.shields.io/badge/TypeScript-5-3178c6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
   </p>
 
   <p>
@@ -53,7 +53,6 @@ Not everyone wants an autonomous AI IDE deciding what gets sent to a model. **ct
 - **UI**: Tailwind CSS 4, Radix UI primitives, Lucide icons, Sonner toasts
 - **Processing**: `gpt-tokenizer` (Web Worker), `pdfjs-dist`, `jszip`, `tesseract.js`, `@tanstack/react-virtual`
 - **Testing**: Vitest
-- **Hosting**: Cloudflare Workers via `@opennextjs/cloudflare`
 
 ## Getting Started
 
@@ -75,23 +74,8 @@ Open `http://localhost:3000`.
 | `pnpm dev` | Start Next.js dev server |
 | `pnpm typecheck` | Run strict TypeScript check (`tsc --noEmit`) |
 | `pnpm test` | Run Vitest unit test suite |
-| `pnpm build` | Build standard Next.js production bundle |
-| `pnpm cf:build` | Build Cloudflare Workers bundle (`@opennextjs/cloudflare`) |
-| `pnpm preview` | Preview locally inside Cloudflare `workerd` runtime |
-| `pnpm deploy` | Build and deploy to Cloudflare Workers |
-
-## Deploying to Cloudflare Workers
-
-```bash
-npx wrangler login
-pnpm deploy
-```
-
-For automated GitHub deployments in Cloudflare **Workers & Pages**:
-- **Build command**: `pnpm run cf:build`
-- **Deploy command**: `npx wrangler deploy`
-
-> **Note on `/api/github`**: The only server route is a lightweight streaming proxy (`app/api/github/route.ts`) that fetches public archives from `codeload.github.com` (avoiding `api.github.com` shared-IP rate limits) with strict `owner/repo` validation and a 25 MB cap.
+| `pnpm build` | Build production bundle |
+| `pnpm start` | Start production server |
 
 ## Architecture
 

@@ -40,5 +40,5 @@ Context builder (Markdown dynamic fences or XML + optional minify/truncate/redac
 
 - **Dynamic Markdown fences**: `computeFenceDelimiter()` scans for the longest backtick run in a file and uses `max + 1` backticks, preventing `.md` files with code blocks from breaking the outer fence.
 - **Dynamic virtual row sizing**: `HighlightedContext` attaches `virtualizer.measureElement` so long wrapped lines never overlap.
-- **Streaming GitHub proxy**: `/api/github` returns `new NextResponse(upstream.body)` directly instead of buffering in memory, keeping Worker memory flat.
+- **Streaming GitHub proxy**: `/api/github` returns `new NextResponse(upstream.body)` directly instead of buffering in memory, keeping server memory usage flat.
 - **Lazy-loaded heavy decoders**: `pdfjs-dist`, `jszip`, and `tesseract.js` are dynamically imported only when a matching file is processed.
