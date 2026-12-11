@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { FolderUp, Sparkles, Globe } from "lucide-react"
 import { toast } from "sonner"
 import { FileUploader } from "@/components/file-uploader"
@@ -8,6 +8,7 @@ import { InstructionPanel } from "@/components/instruction-panel"
 import { ContextPreview } from "@/components/context-preview"
 import { useI18n } from "@/components/language-provider"
 import { Logo } from "@/components/logo"
+import { ThemeToggle } from "@/components/theme-toggle"
 import {
   Select,
   SelectContent,
@@ -32,6 +33,7 @@ import { analyzeContent } from "@/lib/file-analysis"
 import { parseGitHubRepoInput } from "@/lib/github"
 import { matchesGitignore, parseGitignore, type GitignoreRule } from "@/lib/gitignore"
 import { scanSecrets } from "@/lib/secret-scanner"
+import { clearSession, loadSession, saveSession } from "@/lib/session-store"
 import { LOCALES, type Locale } from "@/lib/i18n"
 import { MODEL_TARGETS } from "@/lib/models"
 import { getInstructionTemplates } from "@/lib/templates"
@@ -79,6 +81,8 @@ export default function Page() {
   const [format, setFormat] = useState<ContextFormat>("markdown")
   const [redactSecrets, setRedactSecrets] = useState(false)
   const [ocrLang, setOcrLang] = useState<OcrLanguage>("eng")
+  const [lastRepo, setLastRepo] = useState<string | undefined>(undefined)
+  const sessionReadyRef = useRef(false)
 
   // Keep an active built-in preset template synchronized when the user switches UI language.
   useEffect(() => {
@@ -298,6 +302,11 @@ export default function Page() {
           type: "application/zip",
         })
         await handleAddFiles([zipFile])
+        setLastRepo(
+          parsed.branch
+            ? `${parsed.owner}/${parsed.repo}@${parsed.branch}`
+            : `${parsed.owner}/${parsed.repo}`,
+        )
         return true
       } catch {
         toast.error(t.uploader.githubFailed)
@@ -325,6 +334,86 @@ export default function Page() {
     },
     [],
   )
+
+  const handleToggleMany = useCallback((ids: string[], selected: boolean) => {
+    const idSet = new Set(ids)
+    setFiles((prev) =>
+      prev.map((f) =>
+        idSet.has(f.id) && f.status === "done" ? { ...f, selected } : f,
+      ),
+    )
+  }, [])
+
+  // On mount: honor `?repo=` & `?format=` URL params, otherwise restore local session.
+  useEffect(() => {
+    let cancelled = false
+    const init = async () => {
+      const params = new URLSearchParams(window.location.search)
+      const urlFormat = params.get("format")
+      if (urlFormat === "xml" || urlFormat === "markdown") {
+        setFormat(urlFormat)
+      }
+      const urlRepo = params.get("repo")
+      if (urlRepo) {
+        sessionReadyRef.current = true
+        await handleImportGitHub(urlRepo)
+        return
+      }
+      const saved = await loadSession()
+      if (!cancelled && saved) {
+        setFiles(saved.files)
+        setInstructions(saved.instructions)
+        setTemplateId(saved.templateId)
+        setModelId(saved.modelId)
+        if (!urlFormat) setFormat(saved.format)
+        setIncludeTree(saved.includeTree)
+        setMinifyCode(saved.minifyCode)
+        setTruncate(saved.truncate)
+        setMaxLines(saved.maxLines)
+        setRedactSecrets(saved.redactSecrets)
+        setLastRepo(saved.lastRepo)
+      }
+      sessionReadyRef.current = true
+    }
+    void init()
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Persist workspace state to IndexedDB (debounced) so F5 never loses loaded files.
+  useEffect(() => {
+    if (!sessionReadyRef.current) return
+    const timer = setTimeout(() => {
+      void saveSession({
+        files,
+        instructions,
+        templateId,
+        modelId,
+        format,
+        includeTree,
+        minifyCode,
+        truncate,
+        maxLines,
+        redactSecrets,
+        lastRepo,
+      })
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [
+    files,
+    instructions,
+    templateId,
+    modelId,
+    format,
+    includeTree,
+    minifyCode,
+    truncate,
+    maxLines,
+    redactSecrets,
+    lastRepo,
+  ])
 
   // Debounce the instruction text so we don't re-tokenize on every keystroke.
   const debouncedInstructions = useDebouncedValue(instructions, 250)
@@ -381,29 +470,32 @@ export default function Page() {
             </div>
           </div>
 
-          <Select
-            value={locale}
-            onValueChange={(value) => setLocale(value as Locale)}
-          >
-            <SelectTrigger
-              className="h-8 w-[124px] gap-1.5 text-xs"
-              aria-label={t.header.languageLabel}
+          <div className="flex items-center gap-2">
+            <ThemeToggle label={t.header.themeToggle} />
+            <Select
+              value={locale}
+              onValueChange={(value) => setLocale(value as Locale)}
             >
-              <Globe className="size-3.5 text-muted-foreground" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end">
-              {LOCALES.map((item) => (
-                <SelectItem
-                  key={item.code}
-                  value={item.code}
-                  className="text-xs"
-                >
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                className="h-8 w-[124px] gap-1.5 text-xs"
+                aria-label={t.header.languageLabel}
+              >
+                <Globe className="size-3.5 text-muted-foreground" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="end">
+                {LOCALES.map((item) => (
+                  <SelectItem
+                    key={item.code}
+                    value={item.code}
+                    className="text-xs"
+                  >
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </header>
 
@@ -420,14 +512,21 @@ export default function Page() {
               files={files}
               onAddFiles={handleAddFiles}
               onImportGitHub={handleImportGitHub}
+              lastRepo={lastRepo}
+              shareFormat={format}
               onRemove={(id) =>
                 setFiles((prev) => prev.filter((f) => f.id !== id))
               }
-              onClear={() => setFiles([])}
+              onClear={() => {
+                setFiles([])
+                setLastRepo(undefined)
+                void clearSession()
+              }}
               onOcr={handleOcr}
               ocrLang={ocrLang}
               onOcrLangChange={setOcrLang}
               onToggle={handleToggleFile}
+              onToggleMany={handleToggleMany}
               onToggleExtension={handleToggleExtension}
               onSelectAll={handleSelectAll}
               generatedCount={generatedCount}

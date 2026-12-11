@@ -25,7 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import type { ContextFormat } from "@/lib/build-context"
-import { MODEL_TARGETS, getModel } from "@/lib/models"
+import { MODEL_TARGETS, estimateInputCost, formatUsd, getModel } from "@/lib/models"
 import { HighlightedContext } from "@/components/highlighted-context"
 import { useI18n } from "@/components/language-provider"
 import { useTokenCount } from "@/hooks/use-token-count"
@@ -158,6 +158,7 @@ export function ContextPreview({
   const tokens = useTokenCount(context)
 
   const model = getModel(modelId)
+  const estCost = estimateInputCost(tokens, model)
   const usage = model.contextWindow > 0 ? tokens / model.contextWindow : 0
   const overLimit = tokens > model.contextWindow
   const nearLimit = usage >= 0.8 && !overLimit
@@ -294,8 +295,9 @@ export function ContextPreview({
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 border-b border-border px-4 py-3">
+      <div className="grid grid-cols-2 gap-3 border-b border-border px-4 py-3 sm:grid-cols-4">
         <Stat label={t.preview.tokens} value={tokens.toLocaleString(numberLocale)} />
+        <Stat label={t.preview.estCost} value={formatUsd(estCost)} />
         <Stat label={t.preview.words} value={words.toLocaleString(numberLocale)} />
         <Stat label={t.preview.characters} value={chars.toLocaleString(numberLocale)} />
       </div>

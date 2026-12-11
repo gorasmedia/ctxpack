@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest"
 import { buildContext, computeFenceDelimiter } from "../build-context"
 import { formatTokens, isProbablyGenerated } from "../file-analysis"
 import { extractDocxXmlText, isBinaryBuffer } from "../file-extract"
+import { buildInteractiveTree } from "../file-tree"
 import { parseGitHubRepoInput } from "../github"
 import { matchesGitignore, parseGitignore } from "../gitignore"
 import { DICTIONARIES, LOCALES, detectBrowserLocale } from "../i18n"
+import { MODEL_TARGETS, estimateInputCost, formatUsd } from "../models"
 import { isIgnoredPath } from "../read-dropped-entries"
 import { redactSecrets, scanSecrets } from "../secret-scanner"
 import { getInstructionTemplates } from "../templates"
@@ -243,5 +245,37 @@ describe("parseGitHubRepoInput", () => {
     expect(parseGitHubRepoInput("../secret/repo")).toBeNull()
     expect(parseGitHubRepoInput("owner/repo@../main")).toBeNull()
     expect(parseGitHubRepoInput("")).toBeNull()
+  })
+})
+
+describe("buildInteractiveTree", () => {
+  it("groups nested files into folders with accurate counts and token totals", () => {
+    const files = [
+      makeFile({ id: "1", name: "a.ts", path: "src/a.ts", tokens: 300, selected: true }),
+      makeFile({ id: "2", name: "b.ts", path: "src/utils/b.ts", tokens: 500, selected: false }),
+      makeFile({ id: "3", name: "README.md", path: "README.md", tokens: 100, selected: true }),
+    ]
+    const tree = buildInteractiveTree(files)
+    expect(tree).toHaveLength(2)
+    expect(tree[0].kind).toBe("folder")
+    if (tree[0].kind === "folder") {
+      expect(tree[0].name).toBe("src")
+      expect(tree[0].totalFiles).toBe(2)
+      expect(tree[0].selectedFiles).toBe(1)
+      expect(tree[0].totalTokens).toBe(800)
+      expect(tree[0].fileIds).toEqual(["2", "1"])
+    }
+    expect(tree[1].kind).toBe("file")
+  })
+})
+
+describe("cost estimation", () => {
+  it("computes and formats USD input token cost", () => {
+    const claude = MODEL_TARGETS.find((m) => m.id === "claude")!
+    expect(estimateInputCost(100_000, claude)).toBeCloseTo(0.5)
+    expect(formatUsd(0)).toBe("$0.00")
+    expect(formatUsd(0.0002)).toBe("<$0.001")
+    expect(formatUsd(0.0045)).toBe("$0.0045")
+    expect(formatUsd(0.5)).toBe("$0.500")
   })
 })

@@ -29,6 +29,7 @@ export type Dictionary = {
   header: {
     subtitle: string
     languageLabel: string
+    themeToggle: string
   }
   steps: {
     uploadTitle: string
@@ -64,6 +65,10 @@ export type Dictionary = {
     githubImporting: string
     githubInvalid: string
     githubFailed: string
+    viewList: string
+    viewTree: string
+    shareLink: string
+    linkCopied: string
   }
   instructions: {
     placeholder: string
@@ -86,6 +91,7 @@ export type Dictionary = {
     tokens: string
     words: string
     characters: string
+    estCost: string
     contextWindow: string
     overLimit: string
     nearLimit: (percent: number) => string
@@ -112,6 +118,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     header: {
       subtitle: "Build context from files and instructions for any AI",
       languageLabel: "Interface language",
+      themeToggle: "Toggle light/dark theme",
     },
     steps: {
       uploadTitle: "Upload your project",
@@ -148,6 +155,10 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       githubImporting: "Importing...",
       githubInvalid: "Enter a valid GitHub URL or owner/repo.",
       githubFailed: "Could not import repository from GitHub.",
+      viewList: "List",
+      viewTree: "Tree",
+      shareLink: "Share link",
+      linkCopied: "Shareable link copied!",
     },
     instructions: {
       placeholder: "Write your AI instructions here, or choose a template above...",
@@ -170,6 +181,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       tokens: "Tokens",
       words: "Words",
       characters: "Characters",
+      estCost: "Est. cost",
       contextWindow: "Context window",
       overLimit: "Over the limit — deselect files or enable minification.",
       nearLimit: (percent) => `Near the limit (${percent}%).`,
@@ -196,6 +208,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     header: {
       subtitle: "Genera contexto a partir de archivos e instrucciones para cualquier IA",
       languageLabel: "Idioma de la interfaz",
+      themeToggle: "Cambiar tema claro/oscuro",
     },
     steps: {
       uploadTitle: "Sube tu proyecto",
@@ -232,6 +245,10 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       githubImporting: "Importando...",
       githubInvalid: "Introduce una URL de GitHub o usuario/repo válidos.",
       githubFailed: "No se pudo importar el repositorio desde GitHub.",
+      viewList: "Lista",
+      viewTree: "Árbol",
+      shareLink: "Compartir enlace",
+      linkCopied: "¡Enlace copiado!",
     },
     instructions: {
       placeholder: "Escribe aquí tus instrucciones para la IA, o elige una plantilla arriba...",
@@ -254,6 +271,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       tokens: "Tokens",
       words: "Palabras",
       characters: "Caracteres",
+      estCost: "Coste est.",
       contextWindow: "Ventana de contexto",
       overLimit: "Supera el límite — deselecciona archivos o activa la minificación.",
       nearLimit: (percent) => `Cerca del límite (${percent}%).`,
@@ -280,6 +298,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     header: {
       subtitle: "Construiește context din fișiere și instrucțiuni pentru orice AI",
       languageLabel: "Limba interfeței",
+      themeToggle: "Schimbă tema lumină/întuneric",
     },
     steps: {
       uploadTitle: "Încarcă proiectul",
@@ -316,6 +335,10 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       githubImporting: "Se importă...",
       githubInvalid: "Introdu un URL GitHub sau owner/repo valid.",
       githubFailed: "Nu s-a putut importa repository-ul din GitHub.",
+      viewList: "Listă",
+      viewTree: "Arbore",
+      shareLink: "Copiază link",
+      linkCopied: "Link partajabil copiat!",
     },
     instructions: {
       placeholder: "Scrie instrucțiunile pentru AI aici, sau alege un șablon de mai sus...",
@@ -338,6 +361,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       tokens: "Tokeni",
       words: "Cuvinte",
       characters: "Caractere",
+      estCost: "Cost est.",
       contextWindow: "Fereastră de context",
       overLimit: "Peste limită — deselectează fișiere sau activează minificarea.",
       nearLimit: (percent) => `Aproape de limită (${percent}%).`,

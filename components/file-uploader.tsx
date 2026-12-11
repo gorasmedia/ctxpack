@@ -15,7 +15,11 @@ import {
   CheckCircle2,
   Search,
   GitBranch,
+  List,
+  FolderTree,
+  Link2,
 } from "lucide-react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
@@ -27,9 +31,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { FileTreeView } from "@/components/file-tree-view"
 import { useI18n } from "@/components/language-provider"
 import { isIgnoredPath, readDroppedEntries } from "@/lib/read-dropped-entries"
 import { formatTokens } from "@/lib/file-analysis"
+import { buildInteractiveTree } from "@/lib/file-tree"
 import { cn } from "@/lib/utils"
 import {
   type ExtractedFile,
@@ -82,12 +88,15 @@ type FileUploaderProps = {
   files: ExtractedFile[]
   onAddFiles: (files: File[]) => void
   onImportGitHub: (repoInput: string) => Promise<boolean>
+  lastRepo?: string
+  shareFormat: string
   onRemove: (id: string) => void
   onClear: () => void
   onOcr: (id: string) => void
   ocrLang: OcrLanguage
   onOcrLangChange: (lang: OcrLanguage) => void
   onToggle: (id: string) => void
+  onToggleMany: (ids: string[], selected: boolean) => void
   onToggleExtension: (ext: string, selected: boolean) => void
   onSelectAll: (selected: boolean) => void
   generatedCount: number
@@ -106,12 +115,15 @@ export function FileUploader({
   files,
   onAddFiles,
   onImportGitHub,
+  lastRepo,
+  shareFormat,
   onRemove,
   onClear,
   onOcr,
   ocrLang,
   onOcrLangChange,
   onToggle,
+  onToggleMany,
   onToggleExtension,
   onSelectAll,
   generatedCount,
@@ -120,6 +132,7 @@ export function FileUploader({
   const { t } = useI18n()
   const [dragActive, setDragActive] = useState(false)
   const [search, setSearch] = useState("")
+  const [viewMode, setViewMode] = useState<"auto" | "list" | "tree">("auto")
   const [repoInput, setRepoInput] = useState("")
   const [importingRepo, setImportingRepo] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -136,6 +149,39 @@ export function FileUploader({
       setImportingRepo(false)
     }
   }
+
+  const handleShareRepo = async () => {
+    if (!lastRepo) return
+    const url = new URL(window.location.href)
+    url.searchParams.set("repo", lastRepo)
+    if (shareFormat === "xml") {
+      url.searchParams.set("format", "xml")
+    } else {
+      url.searchParams.delete("format")
+    }
+    try {
+      await navigator.clipboard.writeText(url.toString())
+      toast.success(t.uploader.linkCopied)
+    } catch {
+      toast.error(t.preview.copyError)
+    }
+  }
+
+  const hasFolders = useMemo(
+    () => files.some((f) => (f.path || f.name).includes("/")),
+    [files],
+  )
+  const effectiveView: "list" | "tree" =
+    viewMode === "auto" ? (hasFolders && !search.trim() ? "tree" : "list") : viewMode
+
+  const totalSelectedTokens = useMemo(
+    () =>
+      files.reduce(
+        (sum, f) => sum + (f.selected && f.status === "done" ? (f.tokens ?? 0) : 0),
+        0,
+      ),
+    [files],
+  )
 
   // Group done files by extension so users can toggle entire file types (e.g. .svg, .json).
   const extensionGroups = useMemo(() => {
@@ -165,6 +211,11 @@ export function FileUploader({
       : files
     return [...base].sort((a, b) => (b.tokens ?? 0) - (a.tokens ?? 0))
   }, [files, search])
+
+  const treeNodes = useMemo(
+    () => (effectiveView === "tree" ? buildInteractiveTree(filteredFiles) : []),
+    [effectiveView, filteredFiles],
+  )
 
   const hasImages = files.some((f) => f.category === "image")
   const doneCount = files.filter((f) => f.status === "done").length
@@ -296,6 +347,19 @@ export function FileUploader({
           {importingRepo && <Loader2 className="size-3.5 animate-spin" />}
           {importingRepo ? t.uploader.githubImporting : t.uploader.githubImport}
         </Button>
+        {lastRepo && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 shrink-0 gap-1.5 text-xs"
+            onClick={handleShareRepo}
+            title={t.uploader.shareLink}
+          >
+            <Link2 className="size-3.5" />
+            <span className="hidden sm:inline">{t.uploader.shareLink}</span>
+          </Button>
+        )}
       </form>
 
       {files.length > 0 && (
@@ -305,6 +369,36 @@ export function FileUploader({
               {t.uploader.inContext(selectedDoneCount, files.length)}
             </p>
             <div className="flex items-center gap-1">
+              {hasFolders && (
+                <div className="mr-1 flex items-center rounded-md border border-border bg-muted/40 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("tree")}
+                    title={t.uploader.viewTree}
+                    className={cn(
+                      "rounded px-1.5 py-0.5 text-[11px] transition-colors",
+                      effectiveView === "tree"
+                        ? "bg-background text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <FolderTree className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("list")}
+                    title={t.uploader.viewList}
+                    className={cn(
+                      "rounded px-1.5 py-0.5 text-[11px] transition-colors",
+                      effectiveView === "list"
+                        ? "bg-background text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <List className="size-3.5" />
+                  </button>
+                </div>
+              )}
               {hasImages && (
                 <Select
                   value={ocrLang}
@@ -402,95 +496,120 @@ export function FileUploader({
             </div>
           )}
 
-          <ul className="flex max-h-[420px] flex-col gap-2 overflow-y-auto pr-1">
-            {filteredFiles.map((file) => {
-              const displayPath = file.path || file.name
-              return (
-                <li
-                  key={file.id}
-                  className={cn(
-                    "rounded-lg border border-border bg-card px-3 py-2.5 transition-opacity",
-                    !file.selected && "opacity-50",
-                  )}
-                >
-                  <div className="flex items-center gap-3">
-                    <Checkbox
-                      checked={file.selected}
-                      onCheckedChange={() => onToggle(file.id)}
-                      disabled={file.status !== "done"}
-                      aria-label={t.uploader.includeAria(displayPath)}
-                    />
-                    <CategoryIcon category={file.category} />
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className="truncate text-sm font-medium text-foreground"
-                        title={displayPath}
-                      >
-                        {displayPath}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs text-muted-foreground">
-                          {formatBytes(file.size)}
-                        </span>
-                        {typeof file.tokens === "number" && (
-                          <>
-                            <span className="text-muted-foreground/40">·</span>
-                            <span className="font-mono text-xs text-primary/80">
-                              {formatTokens(file.tokens)} {t.uploader.tok}
-                            </span>
-                          </>
-                        )}
-                        {file.generated && (
-                          <span className="rounded bg-chart-3/20 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-chart-3">
-                            {t.uploader.generatedBadge}
+          {effectiveView === "tree" ? (
+            <FileTreeView
+              nodes={treeNodes}
+              totalSelectedTokens={totalSelectedTokens}
+              onToggle={onToggle}
+              onToggleMany={onToggleMany}
+              onRemove={onRemove}
+              onOcr={onOcr}
+            />
+          ) : (
+            <ul className="flex max-h-[420px] flex-col gap-2 overflow-y-auto pr-1">
+              {filteredFiles.map((file) => {
+                const displayPath = file.path || file.name
+                const share =
+                  file.selected &&
+                  totalSelectedTokens > 0 &&
+                  typeof file.tokens === "number"
+                    ? Math.round((file.tokens / totalSelectedTokens) * 100)
+                    : 0
+                return (
+                  <li
+                    key={file.id}
+                    className={cn(
+                      "relative overflow-hidden rounded-lg border border-border bg-card px-3 py-2.5 transition-opacity",
+                      !file.selected && "opacity-50",
+                    )}
+                  >
+                    <div className="flex items-center gap-3">
+                      <Checkbox
+                        checked={file.selected}
+                        onCheckedChange={() => onToggle(file.id)}
+                        disabled={file.status !== "done"}
+                        aria-label={t.uploader.includeAria(displayPath)}
+                      />
+                      <CategoryIcon category={file.category} />
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className="truncate text-sm font-medium text-foreground"
+                          title={displayPath}
+                        >
+                          {displayPath}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs text-muted-foreground">
+                            {formatBytes(file.size)}
                           </span>
-                        )}
-                        <span className="text-muted-foreground/40">·</span>
-                        <StatusBadge file={file} />
+                          {typeof file.tokens === "number" && (
+                            <>
+                              <span className="text-muted-foreground/40">·</span>
+                              <span className="font-mono text-xs text-primary/80">
+                                {formatTokens(file.tokens)} {t.uploader.tok}
+                                {share >= 5 ? ` (${share}%)` : ""}
+                              </span>
+                            </>
+                          )}
+                          {file.generated && (
+                            <span className="rounded bg-chart-3/20 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-chart-3">
+                              {t.uploader.generatedBadge}
+                            </span>
+                          )}
+                          <span className="text-muted-foreground/40">·</span>
+                          <StatusBadge file={file} />
+                        </div>
                       </div>
-                    </div>
 
-                    {file.category === "image" && file.status === "pending" && (
+                      {file.category === "image" && file.status === "pending" && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="h-7 gap-1.5 text-xs"
+                          onClick={() => onOcr(file.id)}
+                        >
+                          <ScanText className="size-3.5" />
+                          {t.uploader.extractText}
+                        </Button>
+                      )}
+
                       <Button
                         type="button"
-                        variant="secondary"
-                        size="sm"
-                        className="h-7 gap-1.5 text-xs"
-                        onClick={() => onOcr(file.id)}
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 shrink-0 text-muted-foreground hover:text-destructive"
+                        onClick={() => onRemove(file.id)}
+                        aria-label={t.uploader.removeAria(displayPath)}
                       >
-                        <ScanText className="size-3.5" />
-                        {t.uploader.extractText}
+                        <X className="size-4" />
                       </Button>
-                    )}
+                    </div>
 
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-7 shrink-0 text-muted-foreground hover:text-destructive"
-                      onClick={() => onRemove(file.id)}
-                      aria-label={t.uploader.removeAria(displayPath)}
-                    >
-                      <X className="size-4" />
-                    </Button>
-                  </div>
-
-                  {file.status === "extracting" &&
-                    file.category === "image" &&
-                    typeof file.progress === "number" && (
-                      <Progress
-                        value={Math.round(file.progress * 100)}
-                        className="mt-2 h-1"
+                    {share > 0 && (
+                      <div
+                        className="pointer-events-none absolute bottom-0 left-0 h-0.5 bg-primary/60 transition-all"
+                        style={{ width: `${Math.min(share, 100)}%` }}
                       />
                     )}
 
-                  {file.status === "error" && file.error && (
-                    <p className="mt-1.5 text-xs text-destructive">{file.error}</p>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
+                    {file.status === "extracting" &&
+                      file.category === "image" &&
+                      typeof file.progress === "number" && (
+                        <Progress
+                          value={Math.round(file.progress * 100)}
+                          className="mt-2 h-1"
+                        />
+                      )}
+
+                    {file.status === "error" && file.error && (
+                      <p className="mt-1.5 text-xs text-destructive">{file.error}</p>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </div>
       )}
     </div>
