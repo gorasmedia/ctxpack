@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import {
   Copy,
@@ -13,6 +13,8 @@ import {
   Scissors,
   ShieldAlert,
   ShieldCheck,
+  Braces,
+  SplitSquareVertical,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
@@ -25,6 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import type { ContextFormat } from "@/lib/build-context"
+import { splitContextIntoChunks } from "@/lib/chunk-context"
 import { MODEL_TARGETS, estimateInputCost, formatUsd, getModel } from "@/lib/models"
 import { HighlightedContext } from "@/components/highlighted-context"
 import { useI18n } from "@/components/language-provider"
@@ -44,6 +47,8 @@ type ContextPreviewProps = {
   onIncludeTreeChange: (value: boolean) => void
   minifyCode: boolean
   onMinifyCodeChange: (value: boolean) => void
+  skeletonMode: boolean
+  onSkeletonModeChange: (value: boolean) => void
   truncate: boolean
   onTruncateChange: (value: boolean) => void
   maxLines: number
@@ -94,6 +99,8 @@ export function ContextPreview({
   onIncludeTreeChange,
   minifyCode,
   onMinifyCodeChange,
+  skeletonMode,
+  onSkeletonModeChange,
   truncate,
   onTruncateChange,
   maxLines,
@@ -101,16 +108,27 @@ export function ContextPreview({
 }: ContextPreviewProps) {
   const { t, numberLocale } = useI18n()
   const [copied, setCopied] = useState(false)
+  const [splitEnabled, setSplitEnabled] = useState(false)
+  const [chunkChars, setChunkChars] = useState(30_000)
+  const [copiedParts, setCopiedParts] = useState<Set<number>>(new Set())
   const isEmpty = context.trim().length === 0
 
-  const handleCopy = useCallback(async () => {
-    if (isEmpty) return
-    try {
+  const chunks = useMemo(
+    () => (splitEnabled ? splitContextIntoChunks(context, chunkChars) : []),
+    [splitEnabled, context, chunkChars],
+  )
+
+  useEffect(() => {
+    setCopiedParts(new Set())
+  }, [context, chunkChars, splitEnabled])
+
+  const copyText = useCallback(
+    async (text: string) => {
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(context)
+        await navigator.clipboard.writeText(text)
       } else {
         const textarea = document.createElement("textarea")
-        textarea.value = context
+        textarea.value = text
         textarea.style.position = "fixed"
         textarea.style.opacity = "0"
         document.body.appendChild(textarea)
@@ -119,12 +137,34 @@ export function ContextPreview({
         document.body.removeChild(textarea)
         if (!ok) throw new Error("Copy command failed")
       }
+    },
+    [],
+  )
+
+  const handleCopy = useCallback(async () => {
+    if (isEmpty) return
+    try {
+      await copyText(context)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
       toast.error(t.preview.copyError)
     }
-  }, [context, isEmpty, t.preview.copyError])
+  }, [context, copyText, isEmpty, t.preview.copyError])
+
+  const handleCopyPart = useCallback(
+    async (index: number) => {
+      const part = chunks[index]
+      if (!part) return
+      try {
+        await copyText(part)
+        setCopiedParts((prev) => new Set(prev).add(index))
+      } catch {
+        toast.error(t.preview.copyError)
+      }
+    },
+    [chunks, copyText, t.preview.copyError],
+  )
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -268,6 +308,12 @@ export function ContextPreview({
           checked={minifyCode}
           onChange={onMinifyCodeChange}
         />
+        <OptionToggle
+          icon={Braces}
+          label={t.preview.skeletonMode}
+          checked={skeletonMode}
+          onChange={onSkeletonModeChange}
+        />
         <div className="flex items-center gap-2">
           <OptionToggle
             icon={Scissors}
@@ -293,7 +339,60 @@ export function ContextPreview({
             </Select>
           )}
         </div>
+        <div className="flex items-center gap-2">
+          <OptionToggle
+            icon={SplitSquareVertical}
+            label={t.preview.splitChunks}
+            checked={splitEnabled}
+            onChange={setSplitEnabled}
+          />
+          {splitEnabled && (
+            <Select
+              value={String(chunkChars)}
+              onValueChange={(v) => setChunkChars(Number(v))}
+            >
+              <SelectTrigger className="h-7 w-[88px] text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[15_000, 30_000, 60_000].map((n) => (
+                  <SelectItem key={n} value={String(n)} className="text-xs">
+                    {n / 1000}k ch
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
       </div>
+
+      {splitEnabled && chunks.length > 1 && (
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-muted/30 px-4 py-2.5">
+          {chunks.map((_, idx) => {
+            const done = copiedParts.has(idx)
+            return (
+              <Button
+                key={idx}
+                type="button"
+                variant={done ? "secondary" : "outline"}
+                size="sm"
+                className={cn(
+                  "h-7 gap-1.5 font-mono text-xs",
+                  done && "border-chart-2/50 text-chart-2",
+                )}
+                onClick={() => handleCopyPart(idx)}
+              >
+                {done ? (
+                  <Check className="size-3" />
+                ) : (
+                  <Copy className="size-3" />
+                )}
+                {t.preview.copyPart(idx + 1, chunks.length)}
+              </Button>
+            )
+          })}
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3 border-b border-border px-4 py-3 sm:grid-cols-4">
         <Stat label={t.preview.tokens} value={tokens.toLocaleString(numberLocale)} />

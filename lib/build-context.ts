@@ -1,6 +1,7 @@
 import { encode } from "gpt-tokenizer"
 import type { ExtractedFile } from "./file-extract"
 import { redactSecrets as redactSecretValues } from "./secret-scanner"
+import { extractSkeleton } from "./skeleton"
 
 // Real BPE token count (cl100k_base — matches GPT-4/4o and is a close
 // proxy for Claude/Gemini). Falls back to a char heuristic if it throws.
@@ -20,6 +21,7 @@ const LANGUAGE_BY_EXT: Record<string, string> = {
   kt: "kotlin", sql: "sql", sh: "bash", bash: "bash", json: "json",
   yaml: "yaml", yml: "yaml", toml: "toml", html: "html", css: "css",
   scss: "scss", md: "markdown", xml: "xml", vue: "vue", svelte: "svelte",
+  diff: "diff", patch: "diff",
 }
 
 function fence(name: string): string {
@@ -77,6 +79,7 @@ export type ContextFormat = "markdown" | "xml"
 export type BuildOptions = {
   includeTree?: boolean
   minifyCode?: boolean
+  skeletonMode?: boolean
   // When set, each file's content is capped to this many lines.
   maxLinesPerFile?: number
   format?: ContextFormat
@@ -103,13 +106,17 @@ function truncate(content: string, maxLines: number): string {
 function prepareBody(
   file: ExtractedFile,
   minifyCode: boolean,
+  skeletonMode: boolean,
   maxLinesPerFile: number | undefined,
   shouldRedact: boolean,
 ): string {
-  let body =
-    minifyCode && (file.category === "text" || file.category === "other")
-      ? minify(file.content.trim())
-      : file.content.trim()
+  let body = file.content.trim()
+  if (skeletonMode && (file.category === "text" || file.category === "other")) {
+    body = extractSkeleton(body, file.name)
+  }
+  if (minifyCode && (file.category === "text" || file.category === "other")) {
+    body = minify(body)
+  }
   if (shouldRedact) {
     body = redactSecretValues(body)
   }
@@ -122,7 +129,9 @@ function prepareBody(
 function buildXmlContext(
   instructionsText: string,
   usableFiles: ExtractedFile[],
-  options: Required<Pick<BuildOptions, "includeTree" | "minifyCode" | "redactSecrets">> & {
+  options: Required<
+    Pick<BuildOptions, "includeTree" | "minifyCode" | "skeletonMode" | "redactSecrets">
+  > & {
     maxLinesPerFile?: number
   },
 ): string {
@@ -145,12 +154,15 @@ function buildXmlContext(
           ? ' source="pdf"'
           : f.category === "docx"
             ? ' source="docx"'
-            : f.category === "image"
-              ? ' source="ocr"'
-              : ""
+            : f.category === "pptx"
+              ? ' source="pptx"'
+              : f.category === "image"
+                ? ' source="ocr"'
+                : ""
       const body = prepareBody(
         f,
         options.minifyCode,
+        options.skeletonMode,
         options.maxLinesPerFile,
         options.redactSecrets,
       )
@@ -172,6 +184,7 @@ export function buildContext(
   const {
     includeTree = true,
     minifyCode = false,
+    skeletonMode = false,
     maxLinesPerFile,
     format = "markdown",
     redactSecrets = false,
@@ -190,6 +203,7 @@ export function buildContext(
     return buildXmlContext(instructionsText, usableFiles, {
       includeTree,
       minifyCode,
+      skeletonMode,
       maxLinesPerFile,
       redactSecrets,
     })
@@ -216,10 +230,18 @@ export function buildContext(
           ? " (text extracted from PDF)"
           : f.category === "docx"
             ? " (text extracted from DOCX)"
-            : f.category === "image"
-              ? " (text extracted with OCR)"
-              : ""
-      const body = prepareBody(f, minifyCode, maxLinesPerFile, redactSecrets)
+            : f.category === "pptx"
+              ? " (text extracted from PPTX)"
+              : f.category === "image"
+                ? " (text extracted with OCR)"
+                : ""
+      const body = prepareBody(
+        f,
+        minifyCode,
+        skeletonMode,
+        maxLinesPerFile,
+        redactSecrets,
+      )
       const delim = computeFenceDelimiter(body)
       return `## ${f.path || f.name}${meta}\n\n${delim}${lang}\n${body}\n${delim}`
     })

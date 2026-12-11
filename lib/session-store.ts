@@ -9,6 +9,7 @@ export type StoredSession = {
   format: ContextFormat
   includeTree: boolean
   minifyCode: boolean
+  skeletonMode?: boolean
   truncate: boolean
   maxLines: number
   redactSecrets: boolean

@@ -20,6 +20,7 @@ import {
   categorizeFile,
   extractDocxText,
   extractPdfText,
+  extractPptxText,
   extractZipTextFiles,
   getExtension,
   isZip,
@@ -30,7 +31,7 @@ import {
 } from "@/lib/file-extract"
 import { buildContext, type ContextFormat } from "@/lib/build-context"
 import { analyzeContent } from "@/lib/file-analysis"
-import { parseGitHubRepoInput } from "@/lib/github"
+import { parseGitHubTarget } from "@/lib/github"
 import { matchesGitignore, parseGitignore, type GitignoreRule } from "@/lib/gitignore"
 import { scanSecrets } from "@/lib/secret-scanner"
 import { clearSession, loadSession, saveSession } from "@/lib/session-store"
@@ -76,6 +77,7 @@ export default function Page() {
   const [modelId, setModelId] = useState(MODEL_TARGETS[0].id)
   const [includeTree, setIncludeTree] = useState(true)
   const [minifyCode, setMinifyCode] = useState(false)
+  const [skeletonMode, setSkeletonMode] = useState(false)
   const [truncate, setTruncate] = useState(false)
   const [maxLines, setMaxLines] = useState(200)
   const [format, setFormat] = useState<ContextFormat>("markdown")
@@ -214,7 +216,9 @@ export default function Page() {
                 ? await extractPdfText(file)
                 : entry.category === "docx"
                   ? await extractDocxText(file)
-                  : await readFileAsText(file)
+                  : entry.category === "pptx"
+                    ? await extractPptxText(file)
+                    : await readFileAsText(file)
             const analysis = analyzeContent(entry.name, content)
             updateFile(entry.id, {
               content,
@@ -281,7 +285,7 @@ export default function Page() {
 
   const handleImportGitHub = useCallback(
     async (repoInput: string): Promise<boolean> => {
-      const parsed = parseGitHubRepoInput(repoInput)
+      const parsed = parseGitHubTarget(repoInput)
       if (!parsed) {
         toast.error(t.uploader.githubInvalid)
         return false
@@ -297,23 +301,46 @@ export default function Page() {
           toast.error(data?.error || t.uploader.githubFailed)
           return false
         }
+
+        const kind = res.headers.get("X-Ctxpack-Kind")
+        if (kind === "diff") {
+          const filename =
+            res.headers.get("X-Ctxpack-Filename") || `${parsed.repo}.diff`
+          const diffText = await res.text()
+          const diffFile = new File([diffText], filename, {
+            type: "text/plain",
+          })
+          await handleAddFiles([diffFile])
+          setInstructions((prev) => {
+            if (prev.trim()) return prev
+            const review = getInstructionTemplates(locale).find(
+              (item) => item.id === "code-review",
+            )
+            if (review) setTemplateId("code-review")
+            return review?.content ?? prev
+          })
+          return true
+        }
+
         const blob = await res.blob()
         const zipFile = new File([blob], `${parsed.repo}.zip`, {
           type: "application/zip",
         })
         await handleAddFiles([zipFile])
-        setLastRepo(
-          parsed.branch
-            ? `${parsed.owner}/${parsed.repo}@${parsed.branch}`
-            : `${parsed.owner}/${parsed.repo}`,
-        )
+        if (parsed.kind === "repo") {
+          setLastRepo(
+            parsed.branch
+              ? `${parsed.owner}/${parsed.repo}@${parsed.branch}`
+              : `${parsed.owner}/${parsed.repo}`,
+          )
+        }
         return true
       } catch {
         toast.error(t.uploader.githubFailed)
         return false
       }
     },
-    [handleAddFiles, t],
+    [handleAddFiles, locale, t],
   )
 
   const handleToggleExtension = useCallback((ext: string, selected: boolean) => {
@@ -368,6 +395,7 @@ export default function Page() {
         if (!urlFormat) setFormat(saved.format)
         setIncludeTree(saved.includeTree)
         setMinifyCode(saved.minifyCode)
+        setSkeletonMode(Boolean(saved.skeletonMode))
         setTruncate(saved.truncate)
         setMaxLines(saved.maxLines)
         setRedactSecrets(saved.redactSecrets)
@@ -394,6 +422,7 @@ export default function Page() {
         format,
         includeTree,
         minifyCode,
+        skeletonMode,
         truncate,
         maxLines,
         redactSecrets,
@@ -409,6 +438,7 @@ export default function Page() {
     format,
     includeTree,
     minifyCode,
+    skeletonMode,
     truncate,
     maxLines,
     redactSecrets,
@@ -433,11 +463,22 @@ export default function Page() {
       buildContext(debouncedInstructions, files, {
         includeTree,
         minifyCode,
+        skeletonMode,
         maxLinesPerFile: truncate ? maxLines : undefined,
         format,
         redactSecrets,
       }),
-    [debouncedInstructions, files, includeTree, minifyCode, truncate, maxLines, format, redactSecrets],
+    [
+      debouncedInstructions,
+      files,
+      includeTree,
+      minifyCode,
+      skeletonMode,
+      truncate,
+      maxLines,
+      format,
+      redactSecrets,
+    ],
   )
 
   const generatedCount = files.filter((f) => f.generated && f.selected).length
@@ -567,6 +608,8 @@ export default function Page() {
             onIncludeTreeChange={setIncludeTree}
             minifyCode={minifyCode}
             onMinifyCodeChange={setMinifyCode}
+            skeletonMode={skeletonMode}
+            onSkeletonModeChange={setSkeletonMode}
             truncate={truncate}
             onTruncateChange={setTruncate}
             maxLines={maxLines}

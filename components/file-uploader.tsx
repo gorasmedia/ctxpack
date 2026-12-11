@@ -50,6 +50,7 @@ function CategoryIcon({ category }: { category: FileCategory }) {
   if (category === "image") return <FileImage className={cn(className, "text-chart-2")} />
   if (category === "pdf") return <FileText className={cn(className, "text-chart-5")} />
   if (category === "docx") return <FileText className={cn(className, "text-chart-1")} />
+  if (category === "pptx") return <FileText className={cn(className, "text-chart-3")} />
   if (category === "text") return <FileCode className={cn(className, "text-primary")} />
   return <FileIcon className={cn(className, "text-muted-foreground")} />
 }

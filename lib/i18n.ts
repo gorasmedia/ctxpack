@@ -86,6 +86,9 @@ export type Dictionary = {
     copyShortcutTitle: string
     fileTree: string
     minifyCode: string
+    skeletonMode: string
+    splitChunks: string
+    copyPart: (part: number, total: number) => string
     truncate: string
     linesUnit: string
     tokens: string
@@ -128,7 +131,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     },
     uploader: {
       dropTitle: "Drag and drop files or folders here, or click to upload",
-      dropSubtitle: "Code, text, PDF, DOCX, images, folders, or .zip — any file type",
+      dropSubtitle: "Code, text, PDF, DOCX, PPTX, images, folders, or .zip — any file type",
       filesButton: "Files",
       folderButton: "Folder",
       inContext: (selected, total) => `${selected}/${total} in context`,
@@ -150,7 +153,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       ocrLanguageLabel: "OCR language",
       includeAria: (path) => `Include ${path} in context`,
       removeAria: (path) => `Remove ${path}`,
-      githubPlaceholder: "github.com/owner/repo (public repository)",
+      githubPlaceholder: "github.com/owner/repo, PR, or commit URL",
       githubImport: "Import",
       githubImporting: "Importing...",
       githubInvalid: "Enter a valid GitHub URL or owner/repo.",
@@ -176,6 +179,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       copyShortcutTitle: "Copy context (Ctrl/Cmd + Shift + C)",
       fileTree: "File tree",
       minifyCode: "Minify code",
+      skeletonMode: "Skeleton",
+      splitChunks: "Split parts",
+      copyPart: (part, total) => `Copy ${part}/${total}`,
       truncate: "Truncate",
       linesUnit: "lines",
       tokens: "Tokens",
@@ -218,7 +224,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     },
     uploader: {
       dropTitle: "Arrastra y suelta archivos o carpetas aquí, o haz clic para subir",
-      dropSubtitle: "Código, texto, PDF, DOCX, imágenes, carpetas o .zip — cualquier tipo de archivo",
+      dropSubtitle: "Código, texto, PDF, DOCX, PPTX, imágenes, carpetas o .zip — cualquier tipo de archivo",
       filesButton: "Archivos",
       folderButton: "Carpeta",
       inContext: (selected, total) => `${selected}/${total} en contexto`,
@@ -240,7 +246,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       ocrLanguageLabel: "Idioma OCR",
       includeAria: (path) => `Incluir ${path} en el contexto`,
       removeAria: (path) => `Eliminar ${path}`,
-      githubPlaceholder: "github.com/usuario/repo (repositorio público)",
+      githubPlaceholder: "github.com/usuario/repo, PR o URL de commit",
       githubImport: "Importar",
       githubImporting: "Importando...",
       githubInvalid: "Introduce una URL de GitHub o usuario/repo válidos.",
@@ -266,6 +272,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       copyShortcutTitle: "Copiar contexto (Ctrl/Cmd + Shift + C)",
       fileTree: "Árbol de archivos",
       minifyCode: "Minificar código",
+      skeletonMode: "Esqueleto",
+      splitChunks: "Dividir partes",
+      copyPart: (part, total) => `Copiar ${part}/${total}`,
       truncate: "Truncar",
       linesUnit: "líneas",
       tokens: "Tokens",
@@ -308,7 +317,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     },
     uploader: {
       dropTitle: "Trage fișiere sau foldere aici, sau apasă pentru a încărca",
-      dropSubtitle: "Cod, text, PDF, DOCX, imagini, foldere sau .zip — orice tip de fișier",
+      dropSubtitle: "Cod, text, PDF, DOCX, PPTX, imagini, foldere sau .zip — orice tip de fișier",
       filesButton: "Fișiere",
       folderButton: "Folder",
       inContext: (selected, total) => `${selected}/${total} în context`,
@@ -330,7 +339,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       ocrLanguageLabel: "Limbă OCR",
       includeAria: (path) => `Include ${path} în context`,
       removeAria: (path) => `Elimină ${path}`,
-      githubPlaceholder: "github.com/owner/repo (repository public)",
+      githubPlaceholder: "github.com/owner/repo, PR sau URL de commit",
       githubImport: "Importă",
       githubImporting: "Se importă...",
       githubInvalid: "Introdu un URL GitHub sau owner/repo valid.",
@@ -356,6 +365,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       copyShortcutTitle: "Copiază contextul (Ctrl/Cmd + Shift + C)",
       fileTree: "Arbore fișiere",
       minifyCode: "Minifică codul",
+      skeletonMode: "Schelet",
+      splitChunks: "Împarte în părți",
+      copyPart: (part, total) => `Copiază ${part}/${total}`,
       truncate: "Trunchiază",
       linesUnit: "linii",
       tokens: "Tokeni",

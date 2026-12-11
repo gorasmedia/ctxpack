@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest"
 import { buildContext, computeFenceDelimiter } from "../build-context"
+import { splitContextIntoChunks } from "../chunk-context"
 import { formatTokens, isProbablyGenerated } from "../file-analysis"
-import { extractDocxXmlText, isBinaryBuffer } from "../file-extract"
+import {
+  extractDocxXmlText,
+  extractPptxSlideXmlText,
+  isBinaryBuffer,
+} from "../file-extract"
 import { buildInteractiveTree } from "../file-tree"
-import { parseGitHubRepoInput } from "../github"
+import { parseGitHubRepoInput, parseGitHubTarget } from "../github"
 import { matchesGitignore, parseGitignore } from "../gitignore"
 import { DICTIONARIES, LOCALES, detectBrowserLocale } from "../i18n"
 import { MODEL_TARGETS, estimateInputCost, formatUsd } from "../models"
 import { isIgnoredPath } from "../read-dropped-entries"
 import { redactSecrets, scanSecrets } from "../secret-scanner"
+import { extractSkeleton } from "../skeleton"
 import { getInstructionTemplates } from "../templates"
 import type { ExtractedFile } from "../file-extract"
 
@@ -277,5 +283,76 @@ describe("cost estimation", () => {
     expect(formatUsd(0.0002)).toBe("<$0.001")
     expect(formatUsd(0.0045)).toBe("$0.0045")
     expect(formatUsd(0.5)).toBe("$0.500")
+  })
+})
+
+describe("parseGitHubTarget (PR & commit)", () => {
+  it("parses pull request and commit URLs", () => {
+    expect(
+      parseGitHubTarget("https://github.com/vercel/next.js/pull/12345"),
+    ).toEqual({
+      kind: "pull",
+      owner: "vercel",
+      repo: "next.js",
+      number: 12345,
+    })
+    expect(
+      parseGitHubTarget("https://github.com/vercel/next.js/commit/a1b2c3d4"),
+    ).toEqual({
+      kind: "commit",
+      owner: "vercel",
+      repo: "next.js",
+      sha: "a1b2c3d4",
+    })
+  })
+})
+
+describe("extractSkeleton", () => {
+  it("keeps imports, types, and signatures while collapsing function bodies", () => {
+    const bigTs = [
+      'import { foo } from "./foo"',
+      "export interface User {",
+      "  id: string",
+      "  name: string",
+      "}",
+      "export function compute(u: User): number {",
+      ...Array.from({ length: 30 }, (_, i) => `  const v${i} = ${i} * 2`),
+      "  return 42",
+      "}",
+    ].join("\n")
+
+    const skel = extractSkeleton(bigTs, "user.ts")
+    expect(skel).toContain('import { foo } from "./foo"')
+    expect(skel).toContain("export interface User")
+    expect(skel).toContain("export function compute(u: User): number { /* ... */ }")
+    expect(skel).not.toContain("const v15")
+  })
+})
+
+describe("splitContextIntoChunks", () => {
+  it("splits large contexts cleanly with Part headers", () => {
+    const doc = [
+      "# PROJECT FILES (3)",
+      "## a.ts\n\n" + "a".repeat(80),
+      "## b.ts\n\n" + "b".repeat(80),
+      "## c.ts\n\n" + "c".repeat(80),
+    ].join("\n\n")
+
+    const parts = splitContextIntoChunks(doc, 140)
+    expect(parts.length).toBeGreaterThanOrEqual(2)
+    expect(parts[0]).toContain(`[Part 1/${parts.length}`)
+    expect(parts[parts.length - 1]).toContain(`[Part ${parts.length}/${parts.length}`)
+  })
+})
+
+describe("extractPptxSlideXmlText", () => {
+  it("extracts DrawingML paragraphs and decodes entities", () => {
+    const xml = `
+      <p:sld><p:cSld><p:spTree><p:sp><p:txBody>
+        <a:p><a:r><a:t>Slide Title &amp; Overview</a:t></a:r></a:p>
+        <a:p><a:r><a:t>Point 1</a:t></a:r></a:p>
+      </p:txBody></p:sp></p:spTree></p:cSld></p:sld>
+    `
+    expect(extractPptxSlideXmlText(xml)).toBe("Slide Title & Overview\nPoint 1")
   })
 })

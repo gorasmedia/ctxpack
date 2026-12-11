@@ -1,6 +1,6 @@
 import { matchesGitignore, parseGitignore, type GitignoreRule } from "./gitignore"
 
-export type FileCategory = "text" | "pdf" | "docx" | "image" | "other"
+export type FileCategory = "text" | "pdf" | "docx" | "pptx" | "image" | "other"
 
 export type ExtractStatus = "pending" | "extracting" | "done" | "error"
 
@@ -36,6 +36,7 @@ const TEXT_EXTENSIONS = new Set([
   "cs", "swift", "m", "scala", "clj", "ex", "exs", "erl", "hs", "lua", "pl", "r",
   "sh", "bash", "zsh", "fish", "ps1", "bat", "sql", "graphql", "gql", "proto",
   "dockerfile", "gitignore", "editorconfig", "prisma", "makefile", "gradle",
+  "diff", "patch",
 ])
 
 export function getExtension(name: string): string {
@@ -54,6 +55,13 @@ export function categorizeFile(file: File): FileCategory {
     ext === "docx"
   ) {
     return "docx"
+  }
+  if (
+    file.type ===
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation" ||
+    ext === "pptx"
+  ) {
+    return "pptx"
   }
   if (file.type.startsWith("text/") || TEXT_EXTENSIONS.has(ext)) return "text"
   if (file.type === "application/json" || file.type.includes("xml")) return "text"
@@ -173,6 +181,55 @@ export async function extractDocxText(file: File): Promise<string> {
     throw new Error("No readable text found in .docx document.")
   }
   return text
+}
+
+// Pure XML parser for DrawingML (`ppt/slides/slideN.xml`) — extracts text runs per paragraph.
+export function extractPptxSlideXmlText(xml: string): string {
+  const paragraphs: string[] = []
+  for (const pMatch of xml.matchAll(/<a:p\b[^>]*>([\s\S]*?)<\/a:p>/g)) {
+    let line = ""
+    for (const tMatch of pMatch[1].matchAll(/<a:t\b[^>]*>([\s\S]*?)<\/a:t>/g)) {
+      line += decodeXmlEntities(tMatch[1])
+    }
+    const trimmed = line.trim()
+    if (trimmed) paragraphs.push(trimmed)
+  }
+  return paragraphs.join("\n").trim()
+}
+
+export async function extractPptxText(file: File): Promise<string> {
+  const JSZip = (await import("jszip")).default
+  const zip = await JSZip.loadAsync(file)
+  const slidePaths: { num: number; path: string }[] = []
+
+  zip.forEach((relativePath, entry) => {
+    if (entry.dir) return
+    const match = relativePath.match(/^ppt\/slides\/slide(\d+)\.xml$/i)
+    if (match) {
+      slidePaths.push({ num: Number(match[1]), path: relativePath })
+    }
+  })
+
+  if (slidePaths.length === 0) {
+    throw new Error("Invalid .pptx file (no slides found).")
+  }
+
+  slidePaths.sort((a, b) => a.num - b.num)
+  const slides: string[] = []
+  for (const slide of slidePaths) {
+    const entry = zip.file(slide.path)
+    if (!entry) continue
+    const xml = await entry.async("string")
+    const text = extractPptxSlideXmlText(xml)
+    if (text) {
+      slides.push(`--- Slide ${slide.num} ---\n${text}`)
+    }
+  }
+
+  if (slides.length === 0) {
+    throw new Error("No readable text found in .pptx presentation.")
+  }
+  return slides.join("\n\n").trim()
 }
 
 export function isZip(file: File): boolean {
