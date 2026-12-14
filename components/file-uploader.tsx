@@ -507,7 +507,7 @@ export function FileUploader({
               onOcr={onOcr}
             />
           ) : (
-            <ul className="flex max-h-[420px] flex-col gap-2 overflow-y-auto pr-1">
+            <ul className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
               {filteredFiles.map((file) => {
                 const displayPath = file.path || file.name
                 const share =
@@ -520,7 +520,7 @@ export function FileUploader({
                   <li
                     key={file.id}
                     className={cn(
-                      "relative overflow-hidden rounded-lg border border-border bg-card px-3 py-2.5 transition-opacity",
+                      "relative shrink-0 overflow-hidden rounded-lg border border-border bg-card px-3 py-2.5 transition-opacity",
                       !file.selected && "opacity-50",
                     )}
                   >
