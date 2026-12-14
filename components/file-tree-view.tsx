@@ -6,32 +6,19 @@ import {
   ChevronRight,
   Folder,
   FolderOpen,
-  FileText,
-  FileCode,
-  FileImage,
-  File as FileIcon,
   X,
   ScanText,
   Loader2,
   AlertCircle,
 } from "lucide-react"
+import { CategoryIcon } from "@/components/category-icon"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useI18n } from "@/components/language-provider"
 import { formatTokens } from "@/lib/file-analysis"
-import type { ExtractedFile, FileCategory } from "@/lib/file-extract"
+import type { ExtractedFile } from "@/lib/file-extract"
 import type { FileTreeNode, FolderNode } from "@/lib/file-tree"
 import { cn } from "@/lib/utils"
-
-function MiniCategoryIcon({ category }: { category: FileCategory }) {
-  const className = "size-3.5 shrink-0"
-  if (category === "image") return <FileImage className={cn(className, "text-chart-2")} />
-  if (category === "pdf") return <FileText className={cn(className, "text-chart-5")} />
-  if (category === "docx") return <FileText className={cn(className, "text-chart-1")} />
-  if (category === "pptx") return <FileText className={cn(className, "text-chart-3")} />
-  if (category === "text") return <FileCode className={cn(className, "text-primary")} />
-  return <FileIcon className={cn(className, "text-muted-foreground")} />
-}
 
 type FileTreeViewProps = {
   nodes: FileTreeNode[]
@@ -185,7 +172,7 @@ function LeafRow({
           disabled={file.status !== "done"}
           aria-label={t.uploader.includeAria(file.path || file.name)}
         />
-        <MiniCategoryIcon category={file.category} />
+        <CategoryIcon category={file.category} className="size-3.5 shrink-0" />
         <span
           className="min-w-0 flex-1 truncate text-xs text-foreground"
           title={file.path || file.name}

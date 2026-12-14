@@ -11,11 +11,13 @@ import {
   ListTree,
   Minimize2,
   Scissors,
-  ShieldAlert,
-  ShieldCheck,
   Braces,
   SplitSquareVertical,
 } from "lucide-react"
+import { ChunkCopyBar } from "@/components/chunk-copy-bar"
+import { HighlightedContext } from "@/components/highlighted-context"
+import { useI18n } from "@/components/language-provider"
+import { SecretBanner } from "@/components/secret-banner"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { Progress } from "@/components/ui/progress"
@@ -29,8 +31,6 @@ import {
 import type { ContextFormat } from "@/lib/build-context"
 import { splitContextIntoChunks } from "@/lib/chunk-context"
 import { MODEL_TARGETS, estimateInputCost, formatUsd, getModel } from "@/lib/models"
-import { HighlightedContext } from "@/components/highlighted-context"
-import { useI18n } from "@/components/language-provider"
 import { useTokenCount } from "@/hooks/use-token-count"
 import { cn } from "@/lib/utils"
 
@@ -264,36 +264,11 @@ export function ContextPreview({
         </div>
       </div>
 
-      {secretCount > 0 && (
-        <div
-          className={cn(
-            "flex items-center justify-between gap-3 border-b border-border px-4 py-2.5",
-            redactSecrets ? "bg-chart-2/10" : "bg-destructive/10",
-          )}
-        >
-          <div className="flex items-center gap-2 text-xs">
-            {redactSecrets ? (
-              <ShieldCheck className="size-4 shrink-0 text-chart-2" />
-            ) : (
-              <ShieldAlert className="size-4 shrink-0 text-destructive" />
-            )}
-            <span className="text-foreground/90">
-              {redactSecrets
-                ? t.preview.secretsRedacted(secretCount)
-                : t.preview.secretsDetected(secretCount)}
-            </span>
-          </div>
-          <Button
-            type="button"
-            variant={redactSecrets ? "ghost" : "destructive"}
-            size="sm"
-            className="h-7 shrink-0 text-xs"
-            onClick={() => onRedactSecretsChange(!redactSecrets)}
-          >
-            {redactSecrets ? t.preview.showOriginal : t.preview.redactSecrets}
-          </Button>
-        </div>
-      )}
+      <SecretBanner
+        count={secretCount}
+        redacted={redactSecrets}
+        onToggle={onRedactSecretsChange}
+      />
 
       <div className="flex flex-wrap items-center gap-4 border-b border-border px-4 py-3">
         <OptionToggle
@@ -366,32 +341,12 @@ export function ContextPreview({
         </div>
       </div>
 
-      {splitEnabled && chunks.length > 1 && (
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-muted/30 px-4 py-2.5">
-          {chunks.map((_, idx) => {
-            const done = copiedParts.has(idx)
-            return (
-              <Button
-                key={idx}
-                type="button"
-                variant={done ? "secondary" : "outline"}
-                size="sm"
-                className={cn(
-                  "h-7 gap-1.5 font-mono text-xs",
-                  done && "border-chart-2/50 text-chart-2",
-                )}
-                onClick={() => handleCopyPart(idx)}
-              >
-                {done ? (
-                  <Check className="size-3" />
-                ) : (
-                  <Copy className="size-3" />
-                )}
-                {t.preview.copyPart(idx + 1, chunks.length)}
-              </Button>
-            )
-          })}
-        </div>
+      {splitEnabled && (
+        <ChunkCopyBar
+          total={chunks.length}
+          copiedParts={copiedParts}
+          onCopyPart={handleCopyPart}
+        />
       )}
 
       <div className="grid grid-cols-2 gap-3 border-b border-border px-4 py-3 sm:grid-cols-4">

@@ -4,26 +4,23 @@ import { useCallback, useMemo, useRef, useState } from "react"
 import {
   Upload,
   FolderOpen,
-  FileText,
-  FileCode,
-  FileImage,
-  File as FileIcon,
   X,
   Loader2,
   ScanText,
   AlertCircle,
   CheckCircle2,
   Search,
-  GitBranch,
   List,
   FolderTree,
-  Link2,
 } from "lucide-react"
-import { toast } from "sonner"
+import { CategoryIcon } from "@/components/category-icon"
+import { FileTreeView } from "@/components/file-tree-view"
+import { GitHubImportBar } from "@/components/github-import-bar"
+import { useI18n } from "@/components/language-provider"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   Select,
   SelectContent,
@@ -31,29 +28,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { FileTreeView } from "@/components/file-tree-view"
-import { useI18n } from "@/components/language-provider"
 import { isIgnoredPath, readDroppedEntries } from "@/lib/read-dropped-entries"
 import { formatTokens } from "@/lib/file-analysis"
 import { buildInteractiveTree } from "@/lib/file-tree"
 import { cn } from "@/lib/utils"
 import {
   type ExtractedFile,
-  type FileCategory,
   type OcrLanguage,
   formatBytes,
   getExtension,
 } from "@/lib/file-extract"
-
-function CategoryIcon({ category }: { category: FileCategory }) {
-  const className = "size-4 shrink-0"
-  if (category === "image") return <FileImage className={cn(className, "text-chart-2")} />
-  if (category === "pdf") return <FileText className={cn(className, "text-chart-5")} />
-  if (category === "docx") return <FileText className={cn(className, "text-chart-1")} />
-  if (category === "pptx") return <FileText className={cn(className, "text-chart-3")} />
-  if (category === "text") return <FileCode className={cn(className, "text-primary")} />
-  return <FileIcon className={cn(className, "text-muted-foreground")} />
-}
 
 function StatusBadge({ file }: { file: ExtractedFile }) {
   const { t, numberLocale } = useI18n()
@@ -134,39 +118,8 @@ export function FileUploader({
   const [dragActive, setDragActive] = useState(false)
   const [search, setSearch] = useState("")
   const [viewMode, setViewMode] = useState<"auto" | "list" | "tree">("auto")
-  const [repoInput, setRepoInput] = useState("")
-  const [importingRepo, setImportingRepo] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const folderInputRef = useRef<HTMLInputElement>(null)
-
-  const handleGitHubSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!repoInput.trim() || importingRepo) return
-    setImportingRepo(true)
-    try {
-      const ok = await onImportGitHub(repoInput)
-      if (ok) setRepoInput("")
-    } finally {
-      setImportingRepo(false)
-    }
-  }
-
-  const handleShareRepo = async () => {
-    if (!lastRepo) return
-    const url = new URL(window.location.href)
-    url.searchParams.set("repo", lastRepo)
-    if (shareFormat === "xml") {
-      url.searchParams.set("format", "xml")
-    } else {
-      url.searchParams.delete("format")
-    }
-    try {
-      await navigator.clipboard.writeText(url.toString())
-      toast.success(t.uploader.linkCopied)
-    } catch {
-      toast.error(t.preview.copyError)
-    }
-  }
 
   const hasFolders = useMemo(
     () => files.some((f) => (f.path || f.name).includes("/")),
@@ -327,41 +280,11 @@ export function FileUploader({
         />
       </div>
 
-      <form onSubmit={handleGitHubSubmit} className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <GitBranch className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={repoInput}
-            onChange={(e) => setRepoInput(e.target.value)}
-            placeholder={t.uploader.githubPlaceholder}
-            className="h-8 pl-8 text-xs"
-            disabled={importingRepo}
-          />
-        </div>
-        <Button
-          type="submit"
-          variant="secondary"
-          size="sm"
-          className="h-8 shrink-0 gap-1.5 text-xs"
-          disabled={!repoInput.trim() || importingRepo}
-        >
-          {importingRepo && <Loader2 className="size-3.5 animate-spin" />}
-          {importingRepo ? t.uploader.githubImporting : t.uploader.githubImport}
-        </Button>
-        {lastRepo && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 shrink-0 gap-1.5 text-xs"
-            onClick={handleShareRepo}
-            title={t.uploader.shareLink}
-          >
-            <Link2 className="size-3.5" />
-            <span className="hidden sm:inline">{t.uploader.shareLink}</span>
-          </Button>
-        )}
-      </form>
+      <GitHubImportBar
+        onImport={onImportGitHub}
+        lastRepo={lastRepo}
+        shareFormat={shareFormat}
+      />
 
       {files.length > 0 && (
         <div className="flex flex-col gap-2">
