@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { buildContext, computeFenceDelimiter } from "../build-context"
 import { splitContextIntoChunks } from "../chunk-context"
@@ -354,5 +358,35 @@ describe("extractPptxSlideXmlText", () => {
       </p:txBody></p:sp></p:spTree></p:cSld></p:sld>
     `
     expect(extractPptxSlideXmlText(xml)).toBe("Slide Title & Overview\nPoint 1")
+  })
+})
+
+describe("CLI (bin/ctxpack.mjs)", () => {
+  it("packs a directory with .gitignore filtering, XML format, and secret redaction", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "ctxpack-cli-"))
+    try {
+      const fakeKey = ["sk", "proj", "xyz1234567890123456789012345"].join("-")
+      fs.writeFileSync(path.join(tmpDir, ".gitignore"), "ignored.log\n")
+      fs.writeFileSync(path.join(tmpDir, "ignored.log"), "should not appear")
+      fs.writeFileSync(
+        path.join(tmpDir, "app.ts"),
+        `export const key = "${fakeKey}"\nexport const ok = true\n`,
+      )
+
+      const stdout = execFileSync(
+        process.execPath,
+        [path.resolve("bin/ctxpack.mjs"), tmpDir, "--xml", "--redact"],
+        { encoding: "utf8" },
+      )
+
+      expect(stdout).toContain("<context>")
+      expect(stdout).toContain('<file path="app.ts">')
+      expect(stdout).toContain("[REDACTED]")
+      expect(stdout).not.toContain(fakeKey)
+      expect(stdout).not.toContain("should not appear")
+      expect(stdout).not.toContain('path="ignored.log"')
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
   })
 })

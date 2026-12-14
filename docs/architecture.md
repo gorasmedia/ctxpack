@@ -27,14 +27,19 @@ Context builder (Markdown dynamic fences or XML + optional minify/truncate/redac
 
 | Path | Responsibility |
 |---|---|
-| `app/page.tsx` | Workspace state, file ingestion orchestration, `.gitignore` filtering, GitHub import handler |
-| `app/api/github/route.ts` | Validates `owner/repo` strictly (SSRF guard), enforces 25 MB cap, streams GitHub zipball |
-| `lib/file-extract.ts` | Categorization, binary buffer detection, PDF (`pdfjs-dist` v6), DOCX (`word/document.xml`), ZIP (with wrapper-dir stripping + `.gitignore`), OCR (`tesseract.js`) |
+| `app/page.tsx` | Workspace state, file ingestion orchestration, `.gitignore` filtering, GitHub import, URL deep linking, IndexedDB session sync |
+| `app/api/github/route.ts` | Validates `owner/repo`, PR, and commit URLs (SSRF guard), streams `codeload.github.com` zipballs (25 MB cap) or public `.diff` patches |
+| `lib/file-extract.ts` | Categorization, binary buffer detection, PDF (`pdfjs-dist` v6), DOCX (`word/document.xml`), PPTX (`ppt/slides/slide*.xml`), ZIP (with wrapper-dir stripping + `.gitignore`), OCR (`tesseract.js`) |
+| `lib/file-tree.ts` | Builds hierarchical folder tree with aggregated file counts and token totals for directory checkboxes |
 | `lib/gitignore.ts` | Zero-dependency `.gitignore` parser (`*`, `**`, directory rules, `!` negation) |
+| `lib/skeleton.ts` | Structural code compressor (keeps imports, types, classes, and function signatures) |
+| `lib/chunk-context.ts` | Boundary-aware context splitter (`Part 1/N..N/N`) |
 | `lib/build-context.ts` | Markdown (dynamic backtick fence calculation) and XML serializer, tree generator, minifier, truncator |
 | `lib/secret-scanner.ts` | Regex-based secret scanner & `[REDACTED]` masker with placeholder exclusions |
+| `lib/session-store.ts` | IndexedDB persistence for local session restore across reloads |
 | `lib/token-worker.ts` + `hooks/use-token-count.ts` | Off-thread BPE tokenization above 20k chars with stale-response cancellation |
 | `lib/i18n.ts` + `components/language-provider.tsx` | Typed EN / ES / RO dictionaries, browser locale detection, `localStorage` persistence |
+| `bin/ctxpack.mjs` | Zero-dependency Node CLI companion (`--xml`, `--redact`, `--skeleton`, `--minify`, `--max-lines`) |
 
 ## Design choices
 
